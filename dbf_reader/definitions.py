@@ -36,7 +36,8 @@ class TableDefinition:
         #       Valid dBASE for Windows table file, bits 0-2 indicate version number: 3 for dBASE Level 5, 4 for dBASE Level 7.
         #       Bit 3 and bit 7 indicate presence of a dBASE IV or dBASE for Windows memo file; bits 4-6 indicate the presence of a dBASE IV SQL table;
         #       bit 7 indicates the presence of any .DBT memo file (either a dBASE III PLUS type or a dBASE IV or dBASE for Windows memo file).
-        # lê um short, que é o ANO da última atualização, sendo 0 igual a 1900
+        # lê um byte SEM sinal (0-255), que é o ANO da última atualização, sendo 0 igual a 1900 (até 2155);
+        #       com sinal, 0x80 (2028) virava -128 (1772), ver issue #3
         # lê um short, que é o MÊS da última atualização
         # lê um short, que é o DIA da última atualização
         # lê um long, que é a quantidade de registros
@@ -44,7 +45,7 @@ class TableDefinition:
         # lê os últimos 22 bytes, estes deveriam ser trailing o ser apenas e ter apenas \x00
         HEADER_BLOCK_SIZE = 32
         file_header = self.reader.read(HEADER_BLOCK_SIZE)
-        self.dbf_format, year, month, day, records, self.headerlen, trailing = struct.unpack('<bbbbLH22s', file_header)
+        self.dbf_format, year, month, day, records, self.headerlen, trailing = struct.unpack('<BBBBLH22s', file_header)
 
         expected_trailing = b'\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00'
         if trailing != expected_trailing:

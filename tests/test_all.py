@@ -1,3 +1,4 @@
+import io
 import os
 import unittest
 import datetime
@@ -80,6 +81,31 @@ class TestDbfReader(unittest.TestCase):
             self.assertIsNotNone(dbf_reader.definition.fields)
             self.assertEqual(dbf_reader.definition.terminator, b'\r')
             self.assertEqual(dbf_reader.actual_record, 0)
+
+    def _read_with_header(self, header_patch):
+        with open("tests/data/dbase3.dbf", 'rb') as f:
+            content = bytearray(f.read())
+        for offset, value in header_patch.items():
+            content[offset] = value
+        return DbfReader(io.BytesIO(bytes(content)))
+
+    def test_last_update_year_byte_is_unsigned(self):
+        # issue #3: year byte >= 0x80 (2028+) was read as signed and returned 17xx
+        cases = [
+            ((0x7F, 12, 31), datetime.date(2027, 12, 31)),
+            ((0x80, 1, 1), datetime.date(2028, 1, 1)),
+            ((0x80, 2, 29), datetime.date(2028, 2, 29)),
+            ((0xFF, 12, 31), datetime.date(2155, 12, 31)),
+        ]
+        for (year, month, day), expected in cases:
+            with self.subTest(expected=expected):
+                dbf_reader = self._read_with_header({1: year, 2: month, 3: day})
+                self.assertEqual(dbf_reader.last_update, expected)
+
+    def test_dbf_format_byte_is_unsigned(self):
+        # 0x83 = dBASE III PLUS with memo; was read as -125
+        dbf_reader = self._read_with_header({0: 0x83})
+        self.assertEqual(dbf_reader.definition.dbf_format, 0x83)
 
     def test_iterate_another_dbase3_dbf(self):
         with open("tests/data/dbase3.dbf", 'rb') as f:
